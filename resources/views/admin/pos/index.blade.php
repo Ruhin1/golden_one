@@ -197,7 +197,7 @@
             </div>
 
             <div class="mb-3">
-                <label class="block text-xs font-bold text-gray-600 mb-1">পেমেন্ট সার্বিস সিলেক্ট করুন</label>
+                <label class="block text-xs font-bold text-gray-600 mb-1">কোরিয়ার সার্ভিস সিলেক্ট করুন</label>
                 <div class="flex flex-wrap gap-1.5" id="all-payment-service">
                     <template x-for="(id, name) in paymentServiceProviders" :key="id">
                         <button type="button"
@@ -897,7 +897,7 @@
                     Swal.fire({
                         icon: 'error',
                         title: 'সার্ভার এরর!',
-                        text: 'পেমেন্ট সার্ভিস প্রভাইডার নামগুলি প্রাপ্ত করতে ব্যর্থ হয়েছে। ইন্টারনেট সংযোগ পরীক্ষা করুন এবং পুনরায় চেষ্টা করুন।',
+                        text: 'কোরিয়ার সার্ভিস প্রভাইডার নামগুলি প্রাপ্ত করতে ব্যর্থ হয়েছে। ইন্টারনেট সংযোগ পরীক্ষা করুন এবং পুনরায় চেষ্টা করুন।',
                         confirmButtonColor: '#C6413A'
                     });
                 }

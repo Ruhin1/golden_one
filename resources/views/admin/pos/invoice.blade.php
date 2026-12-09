@@ -214,7 +214,7 @@
             {{-- ডান পাশ: পেমেন্ট সার্ভিস প্রোভাইডার --}}
             @if($sale->payment_service)
                 <div class="bill-to-box" style="flex:1; text-align:right;">
-                    <div class="label">পেমেন্ট সার্ভিস</div>
+                    <div class="label">কোরিয়ার সার্ভিস</div>
                     <p class="cust-name">{{ $sale->payment_service }}</p>
                 </div>
             @endif
