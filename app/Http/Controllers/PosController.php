@@ -446,6 +446,7 @@ class PosController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('invoice_no', 'like', "%{$search}%")
+                    ->orWhere('bulk_group_id', 'like', "%{$search}%")
                     ->orWhereHas('customer', function ($cq) use ($search) {
                         $cq->where('name', 'like', "%{$search}%")
                             ->orWhere('phone', 'like', "%{$search}%");
@@ -454,6 +455,15 @@ class PosController extends Controller
         }
 
         // ২. তারিখ ফিল্টার — এখন সম্পূর্ণ ঐচ্ছিক, ডিফল্ট নেই
+        if ($request->filled('bulk_group')) {
+            $query->where('bulk_group_id', $request->bulk_group);
+        }
+        if ($request->memo_type === 'bulk') {
+            $query->whereNotNull('bulk_group_id');
+        } elseif ($request->memo_type === 'single') {
+            $query->whereNull('bulk_group_id');
+        }
+
         $startDate = $request->filled('start_date') ? Carbon::parse($request->start_date)->startOfDay() : null;
         $endDate   = $request->filled('end_date') ? Carbon::parse($request->end_date)->endOfDay() : null;
 
@@ -483,7 +493,7 @@ class PosController extends Controller
         $allCount  = $dueCount + $paidCount;
 
         // ৬. বকেয়া টগল ফিল্টার (নতুন) — ডিফল্ট: শুধু বকেয়া থাকা সেল
-        $dueFilter = $request->get('due_filter', 'due'); // due | paid | all
+        $dueFilter = $request->get('due_filter', $request->filled('bulk_group') ? 'all' : 'due'); // due | paid | all
         if ($dueFilter === 'due') {
             $query->where('due_amount', '>', 0);
         } elseif ($dueFilter === 'paid') {
@@ -584,6 +594,23 @@ class PosController extends Controller
                 'message' => 'ডিলিট করতে ত্রুটি ঘটেছে: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    public function showBulkInvoice($group)
+    {
+        $sales = Sale::with(['customer', 'user', 'items.product'])
+            ->where('bulk_group_id', $group)
+            ->orderBy('bulk_sequence')
+            ->get();
+
+        abort_if($sales->isEmpty(), 404);
+
+        return view('admin.pos.invoice', [
+            'sales'    => $sales,
+            'sale'     => $sales->first(),
+            'settings' => Setting::first(),
+            'isEmbed'  => request()->boolean('embed'),
+        ]);
     }
 
     public function showInvoice($id)

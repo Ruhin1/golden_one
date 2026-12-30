@@ -55,7 +55,7 @@
         .btn-print { background: var(--pos-primary); color: #fff; }
         .btn-close-page { background: #e5e7eb; color: #374151; }
 
-        #invoice-capture-area {
+        .invoice-page {
             max-width: 800px;
             margin: 24px auto;
             background: #fff;
@@ -285,7 +285,7 @@
                     <span class="mono"><strong>{{ $settings->currency_symbol ?? '৳' }}{{ number_format($sale->due_amount, 2) }}</strong></span>
                 </div>
 
-                @if($sale->customer)
+                {{-- @if($sale->customer)
                     @if($previousDueCount > 0)
                     <div class="row prev-due">
                         <span>পূর্ববর্তী বকেয়া ({{ $previousDueCount }} ইনভয়েস):</span>
@@ -304,7 +304,7 @@
                         <span>সর্বমোট বকেয়া (Total Due):</span>
                         <span class="mono">{{ $settings->currency_symbol ?? '৳' }}{{ number_format($totalDue, 2) }}</span>
                     </div>
-                @endif
+                @endif --}}
             </div>
         </div>
 

@@ -88,6 +88,7 @@ Route::middleware(['auth'])->prefix('admin')->name('pos.')->group(function () {
 
     
     Route::get('sales/{id}/invoice', [PosController::class, 'showInvoice'])->name('sales.invoice');
+    Route::get('sales/bulk/{group}/invoice', [PosController::class, 'showBulkInvoice'])->name('sales.bulk-invoice');
 });
 
 

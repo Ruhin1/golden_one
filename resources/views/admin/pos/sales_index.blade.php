@@ -139,6 +139,7 @@
         <div class="card-body">
             <form method="GET" action="{{ route('pos.sales.index') }}" class="row g-2 align-items-center">
                 <input type="hidden" name="due_filter" value="{{ $dueFilter }}">
+                <input type="hidden" name="memo_type" value="{{ request('memo_type') }}">
 
                 <div class="col-12 col-md-3">
                     <input type="text" name="search" value="{{ request('search') }}" class="form-control" placeholder="ইনভয়েস বা কাস্টমার ফোন দিয়ে খুঁজুন...">
@@ -190,7 +191,23 @@
     <!-- ৫. বিক্রির তালিকা — ডেস্কটপে টেবিল, মোবাইলে কার্ড-লিস্ট -->
 
     <!-- ৫ক. ডেস্কটপ/ট্যাবলেট টেবিল ভিউ (lg ও তার ওপরে) -->
-    <div class="card border-0 shadow-sm d-none d-lg-block">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @foreach(['' => 'সব ধরনের মেমো', 'single' => 'সিঙ্গেল মেমো', 'bulk' => 'বাল্ক মেমো'] as $key => $label)
+            <a href="{{ request()->fullUrlWithQuery(['memo_type' => $key ?: null, 'bulk_group' => null, 'page' => 1]) }}"
+               class="btn btn-sm due-toggle-btn {{ request('memo_type', '') === $key && !request('bulk_group') ? 'btn-dark' : 'btn-outline-dark' }}">{{ $label }}</a>
+        @endforeach
+    </div>
+
+    @if(request('bulk_group'))
+        <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
+            <strong class="me-auto">📦 গ্রুপ: {{ request('bulk_group') }}</strong>
+            <button type="button" class="btn btn-success btn-sm fw-bold" @click="printBulk(@js(request('bulk_group')))">🖨️ সব মেমো প্রিন্ট / PDF</button>
+            <button type="button" class="btn btn-outline-success btn-sm fw-bold" :disabled="isGeneratingShare" @click="shareBulk(@js(request('bulk_group')))"
+                    x-text="isGeneratingShare ? 'তৈরি হচ্ছে...' : 'PDF শেয়ার'"></button>
+        </div>
+    @endif
+
+<div class="card border-0 shadow-sm d-none d-lg-block">
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
@@ -216,6 +233,12 @@
                             </td>
                             <td>
                                 <span class="badge bg-light text-dark border font-monospace fs-6">{{ $sale->invoice_no }}</span>
+@if($sale->bulk_group_id)
+                                <div class="mt-1 d-flex flex-wrap gap-1">
+                                    <a href="{{ route('pos.sales.index', ['bulk_group' => $sale->bulk_group_id]) }}" class="badge bg-light text-dark border text-decoration-none">📦 বাল্ক {{ $sale->bulk_sequence }}/{{ $sale->bulk_total }} · সব দেখুন</a>
+                                    <button type="button" class="badge bg-success border-0" @click="printBulk('{{ $sale->bulk_group_id }}')">🖨️ সব প্রিন্ট</button>
+                                </div>
+                                @endif
                             </td>
                             <td>
                                 @if($sale->customer)
@@ -288,6 +311,12 @@
             <div class="d-flex justify-content-between align-items-start">
                 <div>
                     <span class="badge bg-light text-dark border font-monospace">{{ $sale->invoice_no }}</span>
+@if($sale->bulk_group_id)
+                                <div class="mt-1 d-flex flex-wrap gap-1">
+                                    <a href="{{ route('pos.sales.index', ['bulk_group' => $sale->bulk_group_id]) }}" class="badge bg-light text-dark border text-decoration-none">📦 বাল্ক {{ $sale->bulk_sequence }}/{{ $sale->bulk_total }} · সব দেখুন</a>
+                                    <button type="button" class="badge bg-success border-0" @click="printBulk('{{ $sale->bulk_group_id }}')">🖨️ সব প্রিন্ট</button>
+                                </div>
+                                @endif
                     <div class="small text-muted mt-1">
                         {{ $sale->sale_date->format('d M, Y') }} · {{ $sale->sale_date->format('h:i A') }}
                     </div>
@@ -577,19 +606,30 @@
                     await new Promise((resolve, reject) => {
                         iframe.onload = resolve;
                         iframe.onerror = reject;
-                        iframe.src = `/admin/sales/${saleId}/invoice?embed=1`;
+                        iframe.src = String(saleId).startsWith('BLK-')
+                            ? `/admin/sales/bulk/${saleId}/invoice?embed=1`
+                            : `/admin/sales/${saleId}/invoice?embed=1`;
                     });
 
                     await new Promise(r => setTimeout(r, 500));
 
-                    const target = iframe.contentDocument.getElementById('invoice-capture-area');
-                    const canvas = await html2canvas(target, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
-
                     const { jsPDF } = window.jspdf;
                     const pdf = new jsPDF('p', 'pt', 'a4');
+                    const pages = iframe.contentDocument.querySelectorAll('.invoice-page');
                     const pageWidth = pdf.internal.pageSize.getWidth();
-                    const pageHeight = (canvas.height * pageWidth) / canvas.width;
-                    pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, pageWidth, pageHeight);
+                    const maxHeight = pdf.internal.pageSize.getHeight();
+
+                    for (let i = 0; i < pages.length; i++) {
+                        const canvas = await html2canvas(pages[i], { scale: pages.length > 1 ? 1.5 : 2, useCORS: true, backgroundColor: '#ffffff' });
+                        let width = pageWidth;
+                        let height = (canvas.height * width) / canvas.width;
+                        if (height > maxHeight) {
+                            width = width * maxHeight / height;
+                            height = maxHeight;
+                        }
+                        if (i > 0) pdf.addPage();
+                        pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', (pageWidth - width) / 2, 0, width, height);
+                    }
 
                     return pdf.output('blob');
                 } finally {
@@ -614,6 +654,22 @@
                     tasks.push(loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'));
                 }
                 return Promise.all(tasks);
+            },
+
+            async printBulk(group) {
+                if (!this.isNativeApp) {
+                    window.open(`/admin/sales/bulk/${encodeURIComponent(group)}/invoice`, '_blank');
+                    return;
+                }
+                this.selectedSaleId = group;
+                this.selectedInvoiceNo = group;
+                await this.printA4Invoice();
+            },
+
+            async shareBulk(group) {
+                this.selectedSaleId = group;
+                this.selectedInvoiceNo = group;
+                await this.shareOnWhatsApp();
             },
 
             confirmDelete(saleId, invoiceNo) {
