@@ -16,6 +16,7 @@ protected $fillable = [
     'discount_type', 'discount_value', 'discount_amount', 'net_amount',
     'initial_paid_amount', // ⬅️ নতুন
     'paid_amount', 'due_amount', 'status', 'sale_date', 'payment_service',
+    'bulk_group_id', 'bulk_sequence', 'bulk_total',
 ];
 
 protected $casts = [

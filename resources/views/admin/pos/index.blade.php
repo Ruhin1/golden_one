@@ -132,7 +132,7 @@
                              ভ্যালিডেশনের (5kg,1kg,500g,250g,100g,50g) সাথে হুবহু মিলিয়ে পাঠানো হয় -->
                         <div class="grid grid-cols-3 gap-1 mt-3">
                             <template x-for="ut in availableUnits(product)" :key="'btn-' + product.id + '-' + ut.key">
-                                <button @click="addToCart(product, ut.key)" :disabled="remainingStock(product) < ut.grams"
+                                <button @click="addToCart(product, ut.key)" :disabled="remainingStock(product) < ut.grams * memoCount"
                                         class="text-white py-1.5 px-1 rounded-lg text-[10px] sm:text-[11px] font-bold disabled:opacity-30 disabled:cursor-not-allowed active:scale-95 transition"
                                         :style="'background:' + (ut.grams >= 1000 ? 'var(--pos-primary)' : 'var(--pos-accent)')">
                                     + <span x-text="ut.shortLabel"></span>
@@ -308,6 +308,24 @@
                     <button @click="setPaid(grandTotal)" type="button" class="flex-1 text-[10px] font-bold py-1.5 rounded-full" style="background:var(--pos-primary-light); color:var(--pos-primary-dark)">সম্পূর্ণ জমা</button>
                 </div>
 
+                <div class="rounded-xl p-2 border border-gray-200">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-gray-700">মেমো সংখ্যা <small class="text-gray-400">(১–২৪)</small></span>
+                        <div class="flex items-center gap-1">
+                            <button type="button" @click="setMemoCount(memoCount - 1)" :disabled="memoCount <= 1" class="w-9 h-9 bg-gray-200 rounded-lg font-bold disabled:opacity-40">−</button>
+                            <input type="number" x-ref="memoInput" min="1" max="24" inputmode="numeric" :value="memoCount"
+                                   @change="setMemoCount($event.target.value)" @click="$event.target.select()"
+                                   class="w-14 h-9 border rounded-lg text-center font-bold pos-mono">
+                            <button type="button" @click="setMemoCount(memoCount + 1)" :disabled="memoCount >= 24" class="w-9 h-9 bg-gray-200 rounded-lg font-bold disabled:opacity-40">+</button>
+                        </div>
+                    </div>
+                    <div x-show="memoCount > 1" x-cloak class="mt-2 text-xs font-bold pos-mono" style="color:var(--pos-accent)">
+                        <span x-text="memoCount"></span>টি মেমোর মোট: ৳<span x-text="(grandTotal * memoCount).toFixed(2)"></span>
+                        | জমা: ৳<span x-text="((Number(paidAmount) || 0) * memoCount).toFixed(2)"></span>
+                        | বাকি: ৳<span x-text="(dueAmount * memoCount).toFixed(2)"></span>
+                    </div>
+                </div>
+
                 <div class="grid grid-cols-2 gap-2 pt-2">
                     <button @click="cart = []" class="bg-gray-200 text-gray-700 py-2.5 rounded-xl font-bold hover:bg-gray-300 transition">ক্লিয়ার কার্ট</button>
                     <button @click="processSale()" :disabled="cart.length === 0 || isSubmitting"
@@ -320,7 +338,7 @@
                     </button>
                 </div>
             </div>
-        </div>
+        </div>  
     </div>
 
     <!-- নতুন কাস্টমার মোডাল -->
@@ -376,7 +394,13 @@
                 </p>
             </div>
 
-            <p class="text-xs font-bold text-gray-400 uppercase tracking-wide">রসিদ পাঠাতে বা প্রিন্ট করতে বেছে নিন</p>
+            <template x-if="bulkGroup">
+                <a :href="'{{ route('pos.bulk') }}?group=' + bulkGroup" target="_blank" class="block p-2 rounded-lg text-sm font-bold" style="background:var(--pos-accent-light); color:var(--pos-accent)">
+                    গ্রুপ: <span x-text="bulkGroup"></span> — সব মেমো দেখুন
+                </a>
+            </template>
+
+<p class="text-xs font-bold text-gray-400 uppercase tracking-wide">রসিদ পাঠাতে বা প্রিন্ট করতে বেছে নিন</p>
 
             <div class="grid grid-cols-2 gap-2.5">
                 <button @click="printA4Invoice()" type="button"
@@ -480,6 +504,8 @@
             showReceiptModal: false,
             showSaleSuccessModal: false, // ⬅️ নতুন — বিক্রি সম্পন্ন হওয়ার পর প্রথমে এটাই খোলে
             completedSale: null,
+            memoCount: 1,
+            bulkGroup: null,
 
             isSubmitting: false,
             isSavingCustomer: false,
@@ -487,7 +513,8 @@
 
             init() {
                 this.saleDate = this.formatDatetimeLocal(new Date());
-                this.getallpaymentserivceprovidersnames(); 
+                this.getallpaymentserivceprovidersnames();
+                this.$watch('cart.length', length => { if (length === 0) this.memoCount = 1; }); 
             },
 
             // ================================================================
@@ -600,12 +627,35 @@
             // কার্টে ইতিমধ্যে কতটা যোগ হয়েছে তা হিসাবে নিত না — ফলে স্টকের চেয়ে বেশি বিক্রি
             // হয়ে যাওয়ার সুযোগ ছিল। এখন real-time অবশিষ্ট স্টক হিসাব হয়।
             remainingStock(product) {
-                return product.stock_in_grams - this.cartWeightForProduct(product.id);
+                return product.stock_in_grams - this.cartWeightForProduct(product.id) * this.memoCount;
+            },
+
+            get maxMemoByStock() {
+                return this.cart.reduce((max, item) => {
+                    const product = this.products.find(p => p.id === item.product.id) || item.product;
+                    const weight = this.cartWeightForProduct(product.id);
+                    return weight > 0 ? Math.min(max, Math.floor(product.stock_in_grams / weight)) : max;
+                }, 24);
+            },
+
+            setMemoCount(value) {
+                let count = parseInt(value, 10);
+                if (!Number.isFinite(count) || count < 1) count = 1;
+                count = Math.min(count, 24);
+
+                const max = Math.max(1, this.maxMemoByStock);
+                if (count > max) {
+                    count = max;
+                    Swal.fire({ icon: 'warning', title: 'পর্যাপ্ত স্টক নেই', text: `এই স্টকে সর্বোচ্চ ${max}টি মেমো করা যাবে।` });
+                }
+
+                this.memoCount = count;
+                this.$refs.memoInput.value = count;
             },
 
             addToCart(product, unitType) {
                 const grams = this.gramsForUnit(unitType);
-                if (this.remainingStock(product) < grams) {
+                if (this.remainingStock(product) < grams * this.memoCount) {
                     this.notifyStockLimit(product);
                     return;
                 }
@@ -633,7 +683,7 @@
                 const item = this.cart[index];
                 if (delta > 0) {
                     const product = this.products.find(p => p.id === item.product.id) || item.product;
-                    if (this.remainingStock(product) < this.gramsForUnit(item.unit_type)) {
+                    if (this.remainingStock(product) < this.gramsForUnit(item.unit_type) * this.memoCount) {
                         this.notifyStockLimit(product);
                         return;
                     }
@@ -664,7 +714,7 @@
                     return sum + (this.gramsForUnit(cartItem.unit_type) * cartItem.quantity);
                 }, 0);
 
-                const maxQty = Math.max(1, Math.floor((product.stock_in_grams - otherGrams) / unitGrams));
+                const maxQty = Math.max(1, Math.floor((product.stock_in_grams / this.memoCount - otherGrams) / unitGrams));
 
                 if (qty > maxQty) {
                     qty = maxQty;
@@ -822,8 +872,21 @@
                     discount_value: this.discountValue,
                     paid_amount: this.paidAmount,
                     sale_date: this.saleDate,
-                    payment_service: this.selectedPaymentService,   // ← এখানে name যাবে
+                    payment_service: this.selectedPaymentService,
+                    memo_count: this.memoCount,   // ← এখানে name যাবে
                 };
+
+                if (this.memoCount > 1) {
+                    const answer = await Swal.fire({
+                        icon: 'question',
+                        title: `${this.memoCount}টি মেমো তৈরি হবে`,
+                        text: `মোট বিল ৳${(this.grandTotal * this.memoCount).toFixed(2)}`,
+                        showCancelButton: true,
+                        confirmButtonText: 'হ্যাঁ, তৈরি করুন',
+                        cancelButtonText: 'বাতিল'
+                    });
+                    if (!answer.isConfirmed) return;
+                }
 
                 this.isSubmitting = true;
 
@@ -842,6 +905,12 @@
 
                     if (response.ok && result.success) {
                         this.completedSale = result.sale;
+                        this.cart.forEach(item => {
+                            const product = this.products.find(p => p.id === item.product.id);
+                            if (product) product.stock_in_grams -= this.gramsForUnit(item.unit_type) * item.quantity * result.memo_count;
+                        });
+                        this.bulkGroup = result.bulk_group;
+                        this.memoCount = 1;
                         this.cart = [];
                         this.discountValue = 0;
                         this.paidAmount = 0;

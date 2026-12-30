@@ -67,6 +67,120 @@ class PosController extends Controller
         };
     }
 
+    // public function storeSale(Request $request)
+    // {
+    //     $request->validate([
+    //         'customer_id' => 'required|exists:customers,id',
+    //         'items' => 'required|array|min:1',
+    //         'items.*.product_id' => 'required|exists:products,id',
+    //         'items.*.unit_type' => 'required|in:5kg,1kg,500g,250g,100g,50g,khula',
+    //         'items.*.quantity' => 'required|integer|min:1',
+    //         'items.*.applied_price' => 'required|numeric|min:0', // ⬅️ এখন সরাসরি সেই প্যাকেটের চূড়ান্ত দাম — গুণ/ভাগ কিছুই না
+    //         'paid_amount' => 'required|numeric|min:0',
+    //         'sale_date' => 'nullable|date',
+    //         'discount_type' => 'nullable|in:flat,percentage',
+    //         'discount_value' => 'nullable|numeric|min:0',
+    //         'payment_service' => 'nullable|string|max:255',
+    //     ], [
+    //         'customer_id.required' => 'অনুগ্ৰহ করে একজন কাস্টমার নির্বাচন করুন।',
+    //         'customer_id.exists' => 'নির্বাচিত কাস্টমারটি সঠিক নয়।',
+    //     ]);
+
+    //     try {
+    //         return DB::transaction(function () use ($request) {
+    //             $grossAmount = 0;
+    //             $cartItemsData = [];
+
+    //             foreach ($request->items as $item) {
+    //                 $product = Product::lockForUpdate()->findOrFail($item['product_id']);
+
+    //                 // ⬇️ আগে ছিল: ($is1kg ? 1000 : 500) * quantity — এখন জেনেরিক ম্যাপিং
+    //                 $weightInGrams = $this->gramsForUnit($item['unit_type']) * $item['quantity'];
+
+    //                 // applied_price এখন সরাসরি সেই প্যাকেটের (যেমন ১টা ২৫০গ্রাম প্যাকেট)
+    //                 // চূড়ান্ত দাম — quantity দিয়ে গুণ করলেই subtotal, এখানে কোনো
+    //                 // পরিবর্তন লাগেনি কারণ এই লজিকটা সবসময় এভাবেই ছিল
+    //                 $appliedPrice = (float) $item['applied_price'];
+    //                 $subtotal = $appliedPrice * $item['quantity'];
+
+    //                 if ($product->stock_in_grams < $weightInGrams) {
+    //                     throw new Exception("পণ্য '{$product->name}' এর পর্যাপ্ত স্টক নেই!");
+    //                 }
+
+    //                 $grossAmount += $subtotal;
+    //                 $cartItemsData[] = [
+    //                     'product' => $product,
+    //                     'unit_type' => $item['unit_type'],
+    //                     'quantity' => $item['quantity'],
+    //                     'sold_weight_in_grams' => $weightInGrams,
+    //                     'applied_price' => $appliedPrice,
+    //                     'subtotal' => $subtotal,
+    //                 ];
+    //             }
+
+    //             $discountAmount = 0;
+    //             $discountValue = (float) ($request->discount_value ?? 0);
+    //             if ($request->discount_type === 'flat') {
+    //                 $discountAmount = $discountValue;
+    //             } elseif ($request->discount_type === 'percentage') {
+    //                 $discountAmount = ($grossAmount * $discountValue) / 100;
+    //             }
+
+    //             $netAmount = max(0, $grossAmount - $discountAmount);
+    //             $initialPaid = min($netAmount, (float) $request->paid_amount);
+
+    //             $sale = Sale::create([
+    //                 'invoice_no' => 'TMP-' . uniqid(),
+    //                 'customer_id' => $request->customer_id,
+    //                 'user_id' => auth()->id(),
+    //                 'gross_amount' => $grossAmount,
+    //                 'discount_type' => $request->discount_type ?? 'flat',
+    //                 'discount_value' => $discountValue,
+    //                 'discount_amount' => $discountAmount,
+    //                 'net_amount' => $netAmount,
+    //                 'initial_paid_amount' => $initialPaid,
+    //                 'paid_amount' => $initialPaid,
+    //                 'due_amount' => max(0, $netAmount - $initialPaid),
+    //                 'status' => 'due',
+    //                 'sale_date' => $request->filled('sale_date')
+    //                     ? \Carbon\Carbon::parse($request->sale_date)
+    //                     : now(),
+    //                 'payment_service' => $request->payment_service ?? null,
+    //             ]);
+
+    //             foreach ($cartItemsData as $data) {
+    //                 SaleItem::create([
+    //                     'sale_id' => $sale->id,
+    //                     'product_id' => $data['product']->id,
+    //                     'unit_type' => $data['unit_type'],
+    //                     'quantity' => $data['quantity'],
+    //                     'sold_weight_in_grams' => $data['sold_weight_in_grams'],
+    //                     'applied_price' => $data['applied_price'],
+    //                     'subtotal' => $data['subtotal'],
+    //                 ]);
+
+    //                 $data['product']->decrement('stock_in_grams', $data['sold_weight_in_grams']);
+    //             }
+
+    //             app(CustomerLedgerService::class)->recalculate($request->customer_id);
+
+    //             $sale->refresh()->load('customer', 'items.product');
+
+    //             return response()->json([
+    //                 'success' => true,
+    //                 'message' => 'বিক্রি সফলভাবে সম্পন্ন হয়েছে!',
+    //                 'sale' => $sale
+    //             ]);
+    //         });
+    //     } catch (Exception $e) {
+    //         return response()->json([
+    //             'success' => false,
+    //             'message' => $e->getMessage()
+    //         ], 422);
+    //     }
+    // }
+
+
     public function storeSale(Request $request)
     {
         $request->validate([
@@ -75,47 +189,57 @@ class PosController extends Controller
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.unit_type' => 'required|in:5kg,1kg,500g,250g,100g,50g,khula',
             'items.*.quantity' => 'required|integer|min:1',
-            'items.*.applied_price' => 'required|numeric|min:0', // ⬅️ এখন সরাসরি সেই প্যাকেটের চূড়ান্ত দাম — গুণ/ভাগ কিছুই না
-            'paid_amount' => 'required|numeric|min:0',
+            'items.*.applied_price' => 'required|numeric|min:0',
+            'paid_amount' => 'required|numeric|min:0', // প্রতি মেমোর জমা
             'sale_date' => 'nullable|date',
             'discount_type' => 'nullable|in:flat,percentage',
             'discount_value' => 'nullable|numeric|min:0',
             'payment_service' => 'nullable|string|max:255',
+            'memo_count' => 'nullable|integer|min:1|max:24',
         ], [
             'customer_id.required' => 'অনুগ্ৰহ করে একজন কাস্টমার নির্বাচন করুন।',
             'customer_id.exists' => 'নির্বাচিত কাস্টমারটি সঠিক নয়।',
+            'memo_count.max' => 'একসাথে সর্বোচ্চ ২৪টি মেমো করা যাবে।',
         ]);
 
         try {
             return DB::transaction(function () use ($request) {
+                $memoCount = (int) ($request->memo_count ?? 1);
                 $grossAmount = 0;
                 $cartItemsData = [];
+                $weightByProduct = []; // একটি মেমোতে প্রতি পণ্যের মোট ওজন
 
                 foreach ($request->items as $item) {
-                    $product = Product::lockForUpdate()->findOrFail($item['product_id']);
-
-                    // ⬇️ আগে ছিল: ($is1kg ? 1000 : 500) * quantity — এখন জেনেরিক ম্যাপিং
-                    $weightInGrams = $this->gramsForUnit($item['unit_type']) * $item['quantity'];
-
-                    // applied_price এখন সরাসরি সেই প্যাকেটের (যেমন ১টা ২৫০গ্রাম প্যাকেট)
-                    // চূড়ান্ত দাম — quantity দিয়ে গুণ করলেই subtotal, এখানে কোনো
-                    // পরিবর্তন লাগেনি কারণ এই লজিকটা সবসময় এভাবেই ছিল
+                    $productId = (int) $item['product_id'];
+                    $weight = $this->gramsForUnit($item['unit_type']) * $item['quantity'];
                     $appliedPrice = (float) $item['applied_price'];
                     $subtotal = $appliedPrice * $item['quantity'];
 
-                    if ($product->stock_in_grams < $weightInGrams) {
-                        throw new Exception("পণ্য '{$product->name}' এর পর্যাপ্ত স্টক নেই!");
-                    }
-
+                    $weightByProduct[$productId] = ($weightByProduct[$productId] ?? 0) + $weight;
                     $grossAmount += $subtotal;
+
                     $cartItemsData[] = [
-                        'product' => $product,
+                        'product_id' => $productId,
                         'unit_type' => $item['unit_type'],
                         'quantity' => $item['quantity'],
-                        'sold_weight_in_grams' => $weightInGrams,
+                        'sold_weight_in_grams' => $weight,
                         'applied_price' => $appliedPrice,
                         'subtotal' => $subtotal,
                     ];
+                }
+
+                // একই ক্রমে লক (deadlock-এর ঝুঁকি কমায়), তারপর সব মেমোর মোট স্টক চেক
+                ksort($weightByProduct);
+                $products = [];
+
+                foreach ($weightByProduct as $productId => $weight) {
+                    $product = Product::lockForUpdate()->findOrFail($productId);
+
+                    if ($product->stock_in_grams < $weight * $memoCount) {
+                        throw new Exception("পণ্য '{$product->name}' এর {$memoCount}টি মেমোর জন্য পর্যাপ্ত স্টক নেই!");
+                    }
+
+                    $products[$productId] = $product;
                 }
 
                 $discountAmount = 0;
@@ -128,59 +252,68 @@ class PosController extends Controller
 
                 $netAmount = max(0, $grossAmount - $discountAmount);
                 $initialPaid = min($netAmount, (float) $request->paid_amount);
+                $saleDate = $request->filled('sale_date')
+                    ? \Carbon\Carbon::parse($request->sale_date)
+                    : now();
 
-                $sale = Sale::create([
-                    'invoice_no' => 'TMP-' . uniqid(),
-                    'customer_id' => $request->customer_id,
-                    'user_id' => auth()->id(),
-                    'gross_amount' => $grossAmount,
-                    'discount_type' => $request->discount_type ?? 'flat',
-                    'discount_value' => $discountValue,
-                    'discount_amount' => $discountAmount,
-                    'net_amount' => $netAmount,
-                    'initial_paid_amount' => $initialPaid,
-                    'paid_amount' => $initialPaid,
-                    'due_amount' => max(0, $netAmount - $initialPaid),
-                    'status' => 'due',
-                    'sale_date' => $request->filled('sale_date')
-                        ? \Carbon\Carbon::parse($request->sale_date)
-                        : now(),
-                    'payment_service' => $request->payment_service ?? null,
-                ]);
+                $bulkGroup = $memoCount > 1
+                    ? 'BLK-' . now()->format('ymd-His') . '-' . \Illuminate\Support\Str::upper(\Illuminate\Support\Str::random(4))
+                    : null;
 
-                foreach ($cartItemsData as $data) {
-                    SaleItem::create([
-                        'sale_id' => $sale->id,
-                        'product_id' => $data['product']->id,
-                        'unit_type' => $data['unit_type'],
-                        'quantity' => $data['quantity'],
-                        'sold_weight_in_grams' => $data['sold_weight_in_grams'],
-                        'applied_price' => $data['applied_price'],
-                        'subtotal' => $data['subtotal'],
+                $sales = [];
+
+                for ($i = 1; $i <= $memoCount; $i++) {
+                    $sale = Sale::create([
+                        'invoice_no' => 'TMP-' . uniqid('', true),
+                        'customer_id' => $request->customer_id,
+                        'user_id' => auth()->id(),
+                        'gross_amount' => $grossAmount,
+                        'discount_type' => $request->discount_type ?? 'flat',
+                        'discount_value' => $discountValue,
+                        'discount_amount' => $discountAmount,
+                        'net_amount' => $netAmount,
+                        'initial_paid_amount' => $initialPaid,
+                        'paid_amount' => $initialPaid,
+                        'due_amount' => max(0, $netAmount - $initialPaid),
+                        'status' => 'due',
+                        'sale_date' => $saleDate,
+                        'payment_service' => $request->payment_service,
+                        'bulk_group_id' => $bulkGroup,
+                        'bulk_sequence' => $bulkGroup ? $i : null,
+                        'bulk_total' => $bulkGroup ? $memoCount : null,
                     ]);
 
-                    $data['product']->decrement('stock_in_grams', $data['sold_weight_in_grams']);
+                    foreach ($cartItemsData as $data) {
+                        SaleItem::create($data + ['sale_id' => $sale->id]);
+                    }
+
+                    $sales[] = $sale;
                 }
 
-                app(CustomerLedgerService::class)->recalculate($request->customer_id);
+                foreach ($weightByProduct as $productId => $weight) {
+                    $products[$productId]->decrement('stock_in_grams', $weight * $memoCount);
+                }
 
-                $sale->refresh()->load('customer', 'items.product');
+                app(CustomerLedgerService::class)->recalculate((int) $request->customer_id);
+
+                foreach ($sales as $sale) {
+                    $sale->refresh();
+                }
 
                 return response()->json([
                     'success' => true,
-                    'message' => 'বিক্রি সফলভাবে সম্পন্ন হয়েছে!',
-                    'sale' => $sale
+                    'message' => $memoCount > 1
+                        ? "{$memoCount}টি মেমো সফলভাবে তৈরি হয়েছে!"
+                        : 'বিক্রি সফলভাবে সম্পন্ন হয়েছে!',
+                    'sale' => $sales[0]->load('customer', 'items.product'),
+                    'memo_count' => $memoCount,
+                    'bulk_group' => $bulkGroup,
                 ]);
             });
         } catch (Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 422);
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
     }
-
-
     public function updateSale(Request $request, $id)
     {
         $request->validate([
