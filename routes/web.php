@@ -86,7 +86,7 @@ Route::middleware(['auth'])->prefix('admin')->name('pos.')->group(function () {
     Route::delete('sales/{id}', [PosController::class, 'destroySale'])->name('sales.destroy');
     Route::get('/pos/bulk-groups', [PosController::class, 'bulkGroups'])->name('bulk');
 
-    
+    //gfdsg
     Route::get('sales/{id}/invoice', [PosController::class, 'showInvoice'])->name('sales.invoice');
     Route::get('sales/bulk/{group}/invoice', [PosController::class, 'showBulkInvoice'])->name('sales.bulk-invoice');
 });
