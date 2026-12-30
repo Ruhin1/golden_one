@@ -71,7 +71,7 @@ class PosController extends Controller
                 ->paginate(20);
         }
 
-        // return view('admin.pos.bulk-groups', compact('search', 'sales', 'groups'));
+        return view('admin.pos.bulk-groups', compact('search', 'sales', 'groups'));
     }
 
 
