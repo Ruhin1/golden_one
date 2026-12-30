@@ -395,8 +395,10 @@
             </div>
 
             <template x-if="bulkGroup">
-                <a :href="'{{ route('pos.bulk') }}?group=' + bulkGroup" target="_blank" class="block p-2 rounded-lg text-sm font-bold" style="background:var(--pos-accent-light); color:var(--pos-accent)">
-                    গ্রুপ: <span x-text="bulkGroup"></span> — সব মেমো দেখুন
+                <a :href="'/admin/sales/bulk/' + bulkGroup + '/invoice'" target="_blank"
+                class="block p-2 rounded-lg text-sm font-bold"
+                style="background:var(--pos-accent-light); color:var(--pos-accent)">
+                    🖨️ গ্রুপ: <span x-text="bulkGroup"></span> — সব মেমো প্রিন্ট করুন
                 </a>
             </template>
 
