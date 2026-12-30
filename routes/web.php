@@ -84,7 +84,7 @@ Route::middleware(['auth'])->prefix('admin')->name('pos.')->group(function () {
     Route::get('sales/{id}/edit-data', [PosController::class, 'getSaleEditData'])->name('sales.edit-data');
     Route::put('sales/{id}', [PosController::class, 'updateSale'])->name('sales.update');
     Route::delete('sales/{id}', [PosController::class, 'destroySale'])->name('sales.destroy');
-    Route::get('/pos/bulk-groups', [PosController::class, 'bulkGroups'])->name('pos.bulk');
+    Route::get('/pos/bulk-groups', [PosController::class, 'bulkGroups'])->name('bulk');
 
     
     Route::get('sales/{id}/invoice', [PosController::class, 'showInvoice'])->name('sales.invoice');
