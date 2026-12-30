@@ -52,6 +52,28 @@ class PosController extends Controller
         ]);
     }
 
+    public function bulkGroups(Request $request)
+    {
+        $search = trim((string) $request->query('group'));
+        $sales = collect();
+        $groups = null;
+
+        if ($search !== '') {
+            // গ্রুপ কোড অথবা যেকোনো একটি ইনভয়েস নম্বর দিয়ে খোঁজা যাবে
+            $code = Sale::where('invoice_no', $search)->value('bulk_group_id') ?: $search;
+            $sales = Sale::with('customer')->where('bulk_group_id', $code)->orderBy('bulk_sequence')->get();
+        } else {
+            $groups = Sale::with('customer')
+                ->whereNotNull('bulk_group_id')
+                ->selectRaw('bulk_group_id, customer_id, COUNT(*) as memo_count, SUM(net_amount) as total, SUM(due_amount) as due')
+                ->groupBy('bulk_group_id', 'customer_id')
+                ->orderByRaw('MIN(id) DESC')
+                ->paginate(20);
+        }
+
+        // return view('admin.pos.bulk-groups', compact('search', 'sales', 'groups'));
+    }
+
 
     private function gramsForUnit(string $unitType): int
     {
