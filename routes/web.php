@@ -12,6 +12,7 @@ use App\Http\Controllers\CustomerPaymentController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\DashboardController;
 use App\Models\PaymentServiseProviderName;
+use App\Http\Controllers\SalesReportController;
 
 
 
@@ -89,7 +90,8 @@ Route::middleware(['auth'])->prefix('admin')->name('pos.')->group(function () {
     //gfdsg
     Route::get('sales/{id}/invoice', [PosController::class, 'showInvoice'])->name('sales.invoice');
     Route::get('sales/bulk/{group}/invoice', [PosController::class, 'showBulkInvoice'])->name('sales.bulk-invoice');
-});
+    Route::get('sales-report', [SalesReportController::class, 'index'])->name('sales.report');
+}); 
 
 
 Route::middleware(['auth'])->prefix('admin')->name('stock.')->group(function () {
