@@ -412,6 +412,14 @@
         </a>
     </li>
 
+    <li class="nav-item">
+        <a href="{{ route('pos.sales.report') }}"
+        class="nav-link {{ Route::is('pos.sales.report') ? 'active' : '' }}">
+            <i class="fas fa-chart-line me-3 text-center" style="width: 20px;"></i>
+            <span class="sidebar-text">📊 বিক্রয় রিপোর্ট</span>
+        </a>
+    </li>
+
 
     {{-- =========================================================
          কাস্টমার
